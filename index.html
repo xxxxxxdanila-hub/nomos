@@ -617,7 +617,7 @@
 <script src="code_family.js"></script>
 <script src="code_roman.js"></script>
 <script src="quotes.js"></script>
-<script src="access.js"></script>
+<script>document.write('<script src="access.js?v=' + Date.now() + '"><\/script>');</script>
 <script>
   const tg = window.Telegram ? window.Telegram.WebApp : null;
   if (tg) { tg.ready(); tg.expand(); }
