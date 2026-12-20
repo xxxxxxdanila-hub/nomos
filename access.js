@@ -4,6 +4,7 @@ window.NOMOS_ACCESS = {
   ALLOW_LOCAL_PREVIEW: true,
   ALLOWED_USERS: [
     5527096466, // <-- СЮДА ВСТАВЬ СВОИ ЦИФРЫ ИЗ @userinfobot
-    "fel1x_yusupov"
+    "fel1x_yusupov", 
+    8610366911
   ]
 };
