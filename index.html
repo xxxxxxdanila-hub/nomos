@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>НОМОС — Юридический справочник и Кодексы</title>
+  <script src="https://telegram.org"></script>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #06090e;
+      --bg-card: rgba(18, 26, 37, 0.84);
+      --bg-card-hover: rgba(24, 35, 50, 0.96);
+      --nomos-blue: #7ab0df;
+      --nomos-blue-dim: rgba(122, 176, 223, 0.14);
+      --gold-bright: #f3d078;
+      --gold-primary: #d4af37;
+      --gold-glow: rgba(212, 175, 55, 0.2);
+      --text-main: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #7c8ea3;
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --border-subtle: rgba(148, 163, 184, 0.12);
+      --border-gold: rgba(212, 175, 55, 0.36);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --font-serif: 'Playfair Display', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --reader-size: 15px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; overflow-x: hidden; min-height: 100vh;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.55; font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .gold-ambient-bg {
+      position: fixed; inset: -25%; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 55% 42% at 22% 18%, rgba(212, 175, 55, 0.13) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 45% at 82% 32%, rgba(243, 208, 120, 0.10) 0%, transparent 68%),
+        radial-gradient(ellipse 60% 50% at 45% 85%, rgba(212, 175, 55, 0.11) 0%, transparent 70%),
+        radial-gradient(ellipse 85% 55% at 50% 0%, rgba(56, 88, 117, 0.32) 0%, transparent 75%);
+      animation: goldAmbientFlow 16s ease-in-out infinite alternate;
+    }
+    @keyframes goldAmbientFlow {
+      0% { transform: translate3d(-2%, -1%, 0) scale(1); opacity: 0.85; }
+      50% { transform: translate3d(2%, 1.5%, 0) scale(1.04); opacity: 1; }
+      100% { transform: translate3d(-1%, 2%, 0) scale(1.01); opacity: 0.88; }
+    }
+
+    .themis-watermark {
+      position: fixed; right: -15px; bottom: 0; width: 100%; max-width: 560px; height: auto;
+      object-fit: contain; object-position: right bottom; pointer-events: none; z-index: 0;
+      mix-blend-mode: lighten; opacity: 0.24;
+      -webkit-mask-image: radial-gradient(ellipse 85% 85% at 72% 58%, #000 45%, transparent 95%);
+      mask-image: radial-gradient(ellipse 85% 85% at 72% 58%, #000 45%, transparent 95%);
+      animation: themisBreathe 11s ease-in-out infinite;
+    }
+    @keyframes themisBreathe {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-6px) scale(1.012); }
+    }
+
+    .app-container { position: relative; z-index: 1; max-width: 620px; margin: 0 auto; padding: 14px 16px 68px; }
+    mark.hl { background: rgba(212, 175, 55, 0.28); color: var(--gold-bright); padding: 0 3px; border-radius: 4px; font-weight: 600; }
+
+    .toast-notify {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: linear-gradient(135deg, #1e2d40, #0f1722); color: var(--gold-bright);
+      border: 1px solid var(--border-gold); padding: 10px 18px; border-radius: 99px;
+      font-size: 13px; font-weight: 700; box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+      z-index: 999; opacity: 0; pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s; white-space: nowrap;
+    }
+    .toast-notify.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* МИНИМАЛИСТИЧНЫЙ ЭКРАН БЛОКИРОВКИ С ФЕМИДОЙ */
+    body.app-locked .app-container { display: none !important; }
+    body.app-locked .themis-watermark {
+      opacity: 0.52 !important; right: 50%; transform: translateX(50%);
+      max-width: 620px; filter: drop-shadow(0 0 35px rgba(212, 175, 55, 0.22)); animation: none;
+    }
+    .lock-overlay {
+      position: fixed; inset: 0; z-index: 10;
+      background: radial-gradient(circle at 50% 45%, rgba(6, 9, 14, 0.35) 0%, rgba(6, 9, 14, 0.88) 85%);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 28px 22px; text-align: center;
+    }
+    .lock-overlay.active { display: flex; }
+    .lock-content { max-width: 400px; animation: screenReveal 0.5s ease; }
+    .lock-scales { font-size: 34px; margin-bottom: 12px; filter: drop-shadow(0 0 14px rgba(243, 208, 120, 0.45)); }
+    .lock-title {
+      font-family: var(--font-serif); font-size: 27px; font-weight: 800; letter-spacing: 0.5px; line-height: 1.2;
+      background: linear-gradient(180deg, #ffffff 0%, #f3d078 65%, #d4af37 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 14px; text-shadow: 0 8px 28px rgba(0, 0, 0, 0.8);
+    }
+    .lock-desc { font-size: 15px; color: #e2e8f0; line-height: 1.6; margin-bottom: 22px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95); }
+    .lock-handle-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 26px; border-radius: 99px; border: 1px solid rgba(243, 208, 120, 0.65);
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(18, 26, 37, 0.88) 100%);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      color: var(--gold-bright); font-size: 16px; font-weight: 700; letter-spacing: 0.4px; cursor: pointer;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 20px rgba(212, 175, 55, 0.2);
+    }
+    .lock-handle-btn:active { transform: scale(0.96); }
+    .lock-sub-id { margin-top: 18px; font-size: 11.5px; color: var(--text-muted); cursor: pointer; letter-spacing: 0.4px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 1000; background: rgba(4, 7, 12, 0.78);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 400px; background: linear-gradient(145deg, #172231 0%, #0d131c 100%);
+      border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 22px; padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75); text-align: center;
+    }
+    .modal-icon { font-size: 38px; margin-bottom: 10px; }
+    .modal-title { font-family: var(--font-serif); font-size: 20px; font-weight: 700; color: #fca5a5; margin-bottom: 8px; }
+    .modal-text { font-size: 13.5px; color: var(--text-secondary); line-height: 1.55; margin-bottom: 18px; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-modal-cancel { padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: rgba(255,255,255,0.06); color: var(--text-main); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .btn-modal-confirm { padding: 12px; border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.6); background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .nomos-header {
+      position: relative; overflow: hidden; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px;
+      background: linear-gradient(135deg, rgba(24, 35, 50, 0.92) 0%, rgba(11, 17, 25, 0.97) 100%);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-gold); border-radius: 22px; padding: 13px 16px; margin-bottom: 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .nomos-left { display: flex; align-items: center; gap: 12px; z-index: 1; cursor: pointer; min-width: 0; }
+    .nomos-emblem {
+      width: 56px; height: 56px; flex-shrink: 0; border-radius: 14px; object-fit: cover;
+      border: 1px solid rgba(212, 175, 55, 0.42); background-color: #080d14;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); animation: floatShield 6s ease-in-out infinite;
+    }
+    @keyframes floatShield { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+    .nomos-title {
+      font-family: var(--font-serif); font-size: 22px; font-weight: 800; letter-spacing: 3px;
+      background: linear-gradient(180deg, #ffffff 0%, #f3d078 65%, #d4af37 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.05;
+    }
+    .nomos-sub { font-size: 11.5px; color: #94a9c0; margin-top: 2px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nomos-badge {
+      display: inline-flex; align-items: center; gap: 4px; margin-top: 5px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+      color: var(--gold-bright); background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.06));
+      border: 1px solid rgba(212, 175, 55, 0.35); padding: 2px 8px; border-radius: 99px;
+    }
+    .profile-pill {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--gold-bright);
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(212, 175, 55, 0.08));
+      border: 1px solid rgba(212, 175, 55, 0.45); padding: 8px 11px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+    }
+
+    .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 12px; }
+    .quick-tile {
+      position: relative; overflow: hidden; background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: 14px; padding: 10px 4px; text-align: center; cursor: pointer;
+    }
+    .quick-tile:active { transform: scale(0.95); }
+    .quick-tile.gold-tile { background: linear-gradient(135deg, rgba(212, 175, 55, 0.18), rgba(24, 35, 50, 0.9)); border-color: var(--border-gold); }
+    .quick-tile-top { font-size: 14.5px; font-weight: 700; color: var(--text-main); }
+    .quick-tile-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .codes-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: linear-gradient(135deg, rgba(35, 49, 68, 0.9) 0%, rgba(19, 28, 40, 0.95) 100%);
+      border: 1px solid var(--border-gold); border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 10px;
+      cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+    }
+    .codes-banner:active { transform: scale(0.985); }
+    .codes-banner-left { display: flex; align-items: center; gap: 13px; }
+    .codes-banner-icon {
+      width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      font-size: 23px; background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(122, 176, 223, 0.2));
+      border: 1px solid rgba(212, 175, 55, 0.45); flex-shrink: 0;
+    }
+    .codes-banner-title { font-family: var(--font-serif); font-size: 16.5px; font-weight: 700; color: var(--gold-bright); }
+    .codes-banner-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .codes-arrow { font-size: 18px; color: var(--gold-bright); font-weight: 700; }
+
+    .search-wrap { position: relative; margin-bottom: 12px; }
+    .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; opacity: 0.6; pointer-events: none; }
+    .search-clear {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px;
+      border-radius: 50%; border: none; background: rgba(255,255,255,0.1); color: var(--text-secondary);
+      font-size: 12px; font-weight: 700; cursor: pointer; display: none; align-items: center; justify-content: center;
+    }
+    .search-box {
+      width: 100%; padding: 13px 38px 13px 40px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);
+      background: rgba(16, 23, 33, 0.88); color: var(--text-main); font-family: var(--font-sans); font-size: 14.5px; outline: none;
+    }
+    .search-box:focus { border-color: var(--nomos-blue); box-shadow: 0 0 0 3px rgba(122, 176, 223, 0.14); }
+    .search-box::placeholder { color: var(--text-muted); }
+
+    .search-scope-row { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; }
+    .scope-chip { padding: 6px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-subtle); cursor: pointer; white-space: nowrap; }
+    .scope-chip.active { background: rgba(212, 175, 55, 0.18); color: var(--gold-bright); border-color: var(--border-gold); }
+
+    .session-switcher { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: rgba(13, 19, 28, 0.92); padding: 5px; border-radius: 15px; border: 1px solid var(--border-gold); margin-bottom: 14px; }
+    .session-btn { padding: 10px 4px; border: none; border-radius: 11px; background: transparent; color: var(--text-muted); font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .session-btn.active { background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(56, 88, 117, 0.45) 100%); color: var(--gold-bright); border: 1px solid rgba(212, 175, 55, 0.35); }
+
+    .nav-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+    .btn-back-ui { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-card); color: var(--nomos-blue); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+
+    .screen { display: none; animation: screenReveal 0.28s ease; }
+    .screen.active { display: block; }
+    @keyframes screenReveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes cardCascade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .list-section-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--gold-bright); margin: 12px 2px 9px; display: flex; align-items: center; gap: 6px; }
+
+    .subject-card { background: var(--bg-card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 15px 16px; margin-bottom: 10px; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28); animation: cardCascade 0.32s ease backwards; }
+    .subject-card:active { transform: scale(0.985); }
+    .subject-card.has-tickets { border-color: var(--border-gold); background: linear-gradient(145deg, rgba(26, 37, 52, 0.9) 0%, rgba(16, 23, 33, 0.94) 100%); }
+    .subject-row { display: flex; align-items: center; gap: 14px; }
+    .subject-icon-box { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; background: rgba(122, 176, 223, 0.09); border: 1px solid rgba(122, 176, 223, 0.18); }
+    .has-tickets .subject-icon-box { background: linear-gradient(135deg, rgba(212, 175, 55, 0.22) 0%, rgba(56, 88, 117, 0.28) 100%); border-color: rgba(212, 175, 55, 0.42); }
+    .subject-info { flex: 1; min-width: 0; }
+    .subject-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .subject-name { font-size: 15.5px; font-weight: 600; line-height: 1.32; color: var(--text-main); }
+    .subject-stats { font-size: 11px; font-weight: 700; color: var(--gold-bright); background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.3); padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+    .subject-course-badge { font-size: 11px; font-weight: 600; color: var(--nomos-blue); background: var(--nomos-blue-dim); border: 1px solid rgba(122, 176, 223, 0.24); padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+    .subject-teacher { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .grade-pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 99px; }
+    .grade-passed { background: var(--success-bg); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); }
+    .grade-retake { background: var(--warn-bg); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+
+    .section-heading { font-family: var(--font-serif); font-size: 22px; font-weight: 700; line-height: 1.25; margin-bottom: 8px; }
+    .teacher-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.25); padding: 5px 12px; border-radius: 10px; margin-bottom: 14px; }
+    .teacher-tag span { color: var(--gold-bright); font-weight: 600; }
+
+    .mode-switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(13, 19, 28, 0.9); padding: 6px; border-radius: 14px; border: 1px solid var(--border-subtle); margin-bottom: 12px; }
+    .mode-switcher.five-cols { grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 5px; }
+    .mode-btn { padding: 10px 4px; border: none; border-radius: 10px; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .mode-btn.active { background: linear-gradient(135deg, #3a5b7a 0%, #243b52 100%); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+    .section-sub { font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
+    .filter-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .filter-chip { padding: 7px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-subtle); cursor: pointer; }
+    .filter-chip.active { background: #385875; color: #fff; border-color: var(--nomos-blue); }
+
+    .ticket-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-left: 4px solid var(--nomos-blue); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.22); }
+    .ticket-card:active { transform: scale(0.985); background: var(--bg-card-hover); }
+    .ticket-card.learned { border-left-color: var(--success); }
+    .ticket-card.topic-card { border-left-color: var(--gold-primary); }
+    .ticket-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .ticket-num { font-family: var(--font-serif); font-weight: 700; font-size: 13px; color: var(--gold-bright); letter-spacing: 0.4px; }
+    .badge-learned { font-size: 11px; font-weight: 700; color: #4ade80; background: var(--success-bg); padding: 2px 9px; border-radius: 99px; }
+    .badge-stub { font-size: 11px; font-weight: 500; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 2px 9px; border-radius: 99px; }
+    .ticket-preview { font-size: 14.5px; font-weight: 500; color: var(--text-main); line-height: 1.42; }
+    .ticket-snippet { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.4; }
+
+    .profile-hero { background: linear-gradient(145deg, rgba(24, 35, 50, 0.94) 0%, rgba(13, 19, 28, 0.98) 100%); border: 1px solid var(--border-gold); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 14px; }
+    .profile-top-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .profile-avatar { width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg, #d4af37, #7a5b14); color: #090d12; display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-size: 24px; font-weight: 800; border: 2px solid var(--gold-bright); object-fit: cover; }
+    .profile-stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); text-align: center; }
+    .p-stat-val { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--gold-bright); }
+    .p-stat-lbl { font-size: 11px; color: var(--text-muted); }
+
+    .form-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px; animation: cardCascade 0.28s ease backwards; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; margin-top: 10px; }
+    .form-label:first-child { margin-top: 0; }
+    .form-input, .form-select, .form-textarea { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border-subtle); background: rgba(11, 16, 24, 0.9); color: var(--text-main); font-family: var(--font-sans); font-size: 13.5px; outline: none; }
+    .form-textarea { min-height: 64px; resize: vertical; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .dossier-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+    .att-loyal { background: var(--success-bg); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); }
+    .att-strict { background: var(--warn-bg); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); }
+    .att-picky { background: var(--nomos-blue-dim); color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.3); }
+    .att-bad { background: var(--danger-bg); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.35); }
+    .att-mood { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; border: 1px solid rgba(216, 180, 254, 0.3); }
+    .btn-danger-zone { width: 100%; margin-top: 18px; padding: 13px; border-radius: 13px; background: var(--danger-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+
+    .reader-tools { display: flex; align-items: center; gap: 5px; }
+    .tool-btn { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 7px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .tool-btn.active { background: rgba(212, 175, 55, 0.2); color: var(--gold-bright); border-color: var(--border-gold); }
+    .tool-btn.study-active { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.5); }
+
+    .question-box { background: linear-gradient(145deg, rgba(24, 35, 50, 0.93) 0%, rgba(15, 22, 32, 0.96) 100%); border: 1px solid var(--border-gold); border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 14px; }
+    .question-full-text { font-family: var(--font-serif); font-size: 18px; font-weight: 700; line-height: 1.4; color: #fff; }
+
+    .variant-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; background: rgba(13, 19, 28, 0.9); padding: 6px; border-radius: 14px; border: 1px solid var(--border-subtle); }
+    .variant-tab { padding: 10px 4px; border: none; border-radius: 10px; background: transparent; color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .variant-tab.active { background: #385875; color: #fff; }
+    .variant-tab.oral.active { background: linear-gradient(135deg, #a67c2e 0%, #7d5b1d 100%); color: #fff; }
+
+    .answer-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 12px; font-size: var(--reader-size); line-height: 1.66; color: var(--text-secondary); }
+    .answer-card b, .answer-card strong { color: #fff; font-weight: 600; }
+    .answer-mode-label { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; color: var(--nomos-blue); margin-bottom: 12px; padding-bottom: 5px; border-bottom: 1px solid var(--border-subtle); }
+    .answer-mode-label.oral-label { color: var(--gold-bright); }
+    .law-ref { display: inline-block; background: rgba(122, 176, 223, 0.15); color: #93c5fd; border: 1px solid rgba(122, 176, 223, 0.25); font-weight: 600; padding: 0px 6px; border-radius: 6px; font-size: 0.9em; }
+    .term-box { background: rgba(9, 13, 19, 0.72); border-left: 3px solid var(--gold-primary); padding: 12px 14px; border-radius: 0 11px 11px 0; margin: 12px 0; font-size: 0.96em; color: var(--text-main); }
+    .answer-card p { margin-bottom: 11px; }
+    .answer-card ul, .answer-card ol { padding-left: 20px; margin-bottom: 11px; }
+    .answer-card li { margin-bottom: 7px; }
+
+    .share-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .btn-copy-share { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 10px; border-radius: 13px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-copy { background: rgba(122, 176, 223, 0.12); color: var(--nomos-blue); border: 1px solid rgba(122, 176, 223, 0.3); }
+    .btn-share { background: rgba(212, 175, 55, 0.14); color: var(--gold-bright); border: 1px solid rgba(212, 175, 55, 0.38); }
+
+    body.stealth-mode .nomos-header, body.stealth-mode .question-box, body.stealth-mode .share-actions-row, body.stealth-mode .gold-ambient-bg, body.stealth-mode .themis-watermark { display: none !important; }
+    body.stealth-mode .answer-card { background: #090d12; border-color: rgba(255,255,255,0.08); padding: 13px; }
+
+    .detail-nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .btn-step { padding: 12px; border-radius: 13px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .btn-step:disabled { opacity: 0.35; cursor: default; }
+
+    .btn-learned { width: 100%; padding: 15px; border-radius: var(--radius-md); border: 1px solid var(--nomos-blue); font-size: 15px; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, #3a5b7a 0%, #243b52 100%); color: #fff; }
+    .btn-learned.is-learned { background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); border-color: #4ade80; }
+    .empty-state { text-align: center; color: var(--text-muted); padding: 30px 18px; background: var(--bg-card); border: 1px dashed var(--border-subtle); border-radius: var(--radius-lg); font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="gold-ambient-bg"></div>
+<img src="themis.png" alt="" class="themis-watermark">
+<div id="toast-notify" class="toast-notify">✓ Скопировано</div>
+
+<!-- ЭКРАН БЛОКИРОВКИ С ФЕМИДОЙ -->
+<div id="lock-overlay" class="lock-overlay">
+  <div class="lock-content">
+    <div class="lock-scales">⚖️</div>
+    <div id="lock-title" class="lock-title">Фемида не даёт доступ</div>
+    <div id="lock-desc" class="lock-desc">
+      Врата к тайным знаниям юриспруденции закрыты.<br>
+      Чтобы чаша весов склонилась в твою пользу и открылись все билеты, кодексы и шпаргалки — оформи подписку:
+    </div>
+    <button id="lock-action-btn" class="lock-handle-btn" onclick="contactAdminForAccess()">
+      @fel1x_yusupov
+    </button>
+    <div id="lock-user-info" class="lock-sub-id" onclick="copyUserAccessId()"></div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО ПРЕДУПРЕЖДЕНИЯ О СБРОСЕ -->
+<div id="reset-modal" class="modal-backdrop" onclick="if(event.target===this) closeResetModal()">
+  <div class="modal-card">
+    <div class="modal-icon">⚠️</div>
+    <div class="modal-title">Сбросить весь прогресс?</div>
+    <div class="modal-text">
+      Внимание! При подтверждении будут <b>безвозвратно удалены</b> все ваши данные: выученные билеты, оценки в зачётке, избранное, список «Подучить», досье на преподавателей и настройки профиля.<br><br>
+      Приложение вернётся к базовым настройкам. Вы уверены?
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" onclick="closeResetModal()">Отмена</button>
+      <button class="btn-modal-confirm" onclick="confirmFullReset()">Да, сбросить всё</button>
+    </div>
+  </div>
+</div>
+
+<div class="app-container">
+  <header class="nomos-header">
+    <div class="nomos-left" onclick="goHome()" title="На главный экран">
+      <img src="logo.png" alt="НОМОС" class="nomos-emblem">
+      <div>
+        <div class="nomos-title">НОМОС</div>
+        <div id="header-user-greeting" class="nomos-sub">Юридический справочник • Сессия</div>
+        <div class="nomos-badge">⚖️ Кодексы • Билеты • Конспекты</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="profile-pill" onclick="openProfile('recordbook')">👤 Профиль</button>
+    </div>
+  </header>
+
+  <!-- ГЛАВНЫЙ ЭКРАН -->
+  <div id="screen-subjects" class="screen active">
+    <div class="quick-grid">
+      <div class="quick-tile gold-tile" onclick="openRandomTicket()">
+        <div class="quick-tile-top">🎲 Билет</div>
+        <div class="quick-tile-sub">Случайный</div>
+      </div>
+      <div class="quick-tile" onclick="openProfile('favorites')">
+        <div id="quick-fav-count" class="quick-tile-top">⭐ 0</div>
+        <div class="quick-tile-sub">Избранное</div>
+      </div>
+      <div class="quick-tile" onclick="openProfile('torevise')">
+        <div id="quick-revise-count" class="quick-tile-top">📌 0</div>
+        <div class="quick-tile-sub">Подучить</div>
+      </div>
+      <div class="quick-tile" onclick="openProfile('recordbook')">
+        <div id="quick-passed-count" class="quick-tile-top">🎓 0/14</div>
+        <div class="quick-tile-sub">Зачётка</div>
+      </div>
+    </div>
+
+    <div class="codes-banner" onclick="openCodesLibrary()">
+      <div class="codes-banner-left">
+        <div class="codes-banner-icon">📜</div>
+        <div>
+          <div class="codes-banner-title">Кодексы и Источники права</div>
+          <div class="codes-banner-sub">Конституция РФ • УК • КоАП • ТК • СК • Законы XII таблиц</div>
+        </div>
+      </div>
+      <div class="codes-arrow">→</div>
+    </div>
+
+    <div class="codes-banner" onclick="openQuotesScreen()" style="padding:11px 16px; margin-bottom:14px;">
+      <div class="codes-banner-left">
+        <div class="codes-banner-icon" style="width:40px; height:40px; font-size:20px;">🏛️</div>
+        <div>
+          <div class="codes-banner-title" style="font-size:15px;">Цитаты юристов и философов</div>
+          <div class="codes-banner-sub">Латынь • Кони • Цицерон • Кант • Монтескьё — копировать в 1 клик</div>
+        </div>
+      </div>
+      <div class="codes-arrow">→</div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="global-search-input" class="search-box" placeholder="Умный поиск по билетам, темам и статьям кодексов...">
+      <button id="global-search-clear" class="search-clear" onclick="clearGlobalSearch()">✕</button>
+    </div>
+
+    <div id="global-search-results" style="display:none;"></div>
+
+    <div id="subjects-wrapper">
+      <div class="session-switcher">
+        <button id="sess-btn-sem1" class="session-btn active" onclick="switchSession('sem1')">❄️ Зимняя</button>
+        <button id="sess-btn-sem2" class="session-btn" onclick="switchSession('sem2')">☀️ Летняя</button>
+        <button id="sess-btn-all" class="session-btn" onclick="switchSession('all')">📚 Все (14)</button>
+      </div>
+      <div id="subjects-list"></div>
+    </div>
+  </div>
+
+  <!-- ПРОФИЛЬ, ЗАЧЕТКА, ДОСЬЕ, ИЗБРАННОЕ И НАСТРОЙКИ -->
+  <div id="screen-profile" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="goHome()">← На главную</button></div>
+
+    <div class="profile-hero">
+      <div class="profile-top-row">
+        <div id="profile-avatar-box" class="profile-avatar">Ю</div>
+        <div style="flex:1; min-width:0;">
+          <div id="profile-display-name" class="section-heading" style="margin-bottom:2px;">Студент-юрист</div>
+          <div id="profile-display-meta" style="font-size:12.5px; color:var(--text-secondary);">Юриспруденция • Сессия</div>
+        </div>
+      </div>
+      <div class="profile-stats-grid">
+        <div>
+          <div id="p-stat-passed" class="p-stat-val">0 / 14</div>
+          <div class="p-stat-lbl">Сдано предметов</div>
+        </div>
+        <div>
+          <div id="p-stat-gpa" class="p-stat-val">—</div>
+          <div class="p-stat-lbl">Средний балл</div>
+        </div>
+        <div>
+          <div id="p-stat-revise" class="p-stat-val">0</div>
+          <div class="p-stat-lbl">Надо подучить</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-switcher five-cols">
+      <button id="ptab-recordbook" class="mode-btn active" onclick="switchProfileTab('recordbook')">🎓 Зачётка</button>
+      <button id="ptab-teachers" class="mode-btn" onclick="switchProfileTab('teachers')">👨‍🏫 Досье</button>
+      <button id="ptab-favorites" class="mode-btn" onclick="switchProfileTab('favorites')">⭐ Избр.</button>
+      <button id="ptab-torevise" class="mode-btn" onclick="switchProfileTab('torevise')">📌 Учить</button>
+      <button id="ptab-settings" class="mode-btn" onclick="switchProfileTab('settings')">⚙️ Сброс</button>
+    </div>
+
+    <div id="profile-tab-content"></div>
+  </div>
+
+  <!-- ЭКРАН ЦИТАТ -->
+  <div id="screen-quotes" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="goHome()">← На главную</button></div>
+    <div class="section-heading">Цитаты юристов и мыслителей</div>
+    <div class="section-sub">Крылатые выражения на латыни, афоризмы классиков права и философов</div>
+    <div id="quotes-filter-row" class="search-scope-row"></div>
+    <div id="quotes-list"></div>
+  </div>
+
+  <!-- БИБЛИОТЕКА КОДЕКСОВ -->
+  <div id="screen-codes" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="goHome()">← На главную</button></div>
+    <div class="section-heading">Кодексы и Источники права</div>
+    <div class="section-sub">Постатейная база ключевых нормативных актов и памятников римского права</div>
+    <div id="codes-list"></div>
+  </div>
+
+  <!-- ГЛАВЫ ВЫБРАННОГО КОДЕКСА -->
+  <div id="screen-code-chapters" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="openCodesLibrary()">← К списку кодексов</button></div>
+    <div id="current-code-title" class="section-heading"></div>
+    <div id="current-code-sub" class="section-sub"></div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="code-global-search-input" class="search-box" placeholder="Быстрый поиск по всем главам этого кодекса...">
+    </div>
+    <div id="code-chapters-list"></div>
+  </div>
+
+  <!-- СТАТЬИ ВЫБРАННОЙ ГЛАВЫ -->
+  <div id="screen-code-articles" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="openCode(selectedCode.id)">← К главам</button></div>
+    <div id="current-chapter-title" class="section-heading"></div>
+    <div id="current-chapter-sub" class="section-sub"></div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="code-search-input" class="search-box" placeholder="Поиск статьи в этой главе...">
+    </div>
+    <div id="code-articles-list"></div>
+  </div>
+
+  <!-- ЭКРАН ДИСЦИПЛИНЫ -->
+  <div id="screen-tickets" class="screen">
+    <div class="nav-bar"><button class="btn-back-ui" onclick="goHome()">← К дисциплинам</button></div>
+    <div id="current-subject-title" class="section-heading"></div>
+    <div id="current-subject-teacher" class="teacher-tag"></div>
+
+    <div class="mode-switcher">
+      <button id="branch-tickets" class="mode-btn active" onclick="switchBranch('tickets')">📋 Билеты</button>
+      <button id="branch-course" class="mode-btn" onclick="switchBranch('course')">📖 Шпаргалки по курсу</button>
+    </div>
+
+    <div id="current-subject-progress" class="section-sub"></div>
+
+    <div id="tickets-controls">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" class="search-box" placeholder="Поиск по номеру, теме или статье...">
+      </div>
+      <div id="filter-row" class="filter-row">
+        <button id="filter-all" class="filter-chip active" onclick="setFilter('all')">Все</button>
+        <button id="filter-unlearned" class="filter-chip" onclick="setFilter('unlearned')">Невыученные</button>
+      </div>
+    </div>
+    <div id="tickets-list"></div>
+  </div>
+
+  <!-- ЭКРАН ДЕТАЛЬНОГО ПРОСМОТРА -->
+  <div id="screen-detail" class="screen">
+    <div class="nav-bar">
+      <button class="btn-back-ui" onclick="goBackFromDetail()">← Назад</button>
+      <div class="reader-tools">
+        <button id="fav-btn" class="tool-btn" onclick="toggleFavoriteCurrent()" title="В избранное">☆</button>
+        <button id="revise-btn" class="tool-btn" onclick="toggleReviseCurrent()" title="Надо подучить">📌</button>
+        <button class="tool-btn" onclick="changeFontSize(-1)" title="Уменьшить шрифт">A−</button>
+        <button class="tool-btn" onclick="changeFontSize(1)" title="Увеличить шрифт">A+</button>
+        <button id="stealth-btn" class="tool-btn" onclick="toggleStealthMode()" title="Режим шпоры">👁️</button>
+      </div>
+    </div>
+    <div class="question-box">
+      <div id="detail-ticket-num" class="ticket-num" style="margin-bottom:6px;"></div>
+      <div id="detail-question-title" class="question-full-text"></div>
+    </div>
+    <div id="variant-tabs-bar" class="variant-tabs">
+      <button class="variant-tab active" data-tab="v1" onclick="selectVariantTab('v1')">📝 Вариант 1</button>
+      <button class="variant-tab" data-tab="v2" onclick="selectVariantTab('v2')">📝 Вариант 2</button>
+      <button class="variant-tab" data-tab="v3" onclick="selectVariantTab('v3')">📝 Вариант 3</button>
+      <button class="variant-tab oral" data-tab="oral" onclick="selectVariantTab('oral')">🗣️ Устный</button>
+    </div>
+    <div id="answer-display-area" class="answer-card"></div>
+
+    <div class="share-actions-row">
+      <button class="btn-copy-share btn-copy" onclick="copyCurrentAnswer()">📋 Скопировать ответ</button>
+      <button class="btn-copy-share btn-share" onclick="shareCurrentCheatSheet()">📤 Поделиться шпорой</button>
+    </div>
+
+    <div class="detail-nav-row">
+      <button id="btn-prev-item" class="btn-step" onclick="navigateSibling(-1)">← Предыдущий</button>
+      <button id="btn-next-item" class="btn-step" onclick="navigateSibling(1)">Следующий →</button>
+    </div>
+
+    <button id="toggle-learned-btn" class="btn-learned" onclick="toggleLearnedCurrentTicket()"></button>
+  </div>
+</div>
+
+<!-- Подключение всех модулей -->
+<script>window.LEGAL_CODES = [];</script>
+<script src="data.js"></script>
+<script src="kp_more.js"></script>
+<script src="kp_final.js"></script>
+<script src="course_kp.js"></script>
+<script src="course_criminal.js"></script>
+<script src="course_admin.js"></script>
+<script src="course_labor.js"></script>
+<script src="course_family.js"></script>
+<script src="course_roman.js"></script>
+<script src="course_tgp.js"></script>
+<script src="course_judiciary.js"></script>
+<script src="course_other.js"></script>
+<script src="course_fin.js"></script>
+<script src="course_econ.js"></script>
+<script src="course_english.js"></script>
+<script src="course_ethics.js"></script>
+<script src="course_history.js"></script>
+<script src="code_constitution.js"></script>
+<script src="code_criminal.js"></script>
+<script src="code_admin.js"></script>
+<script src="code_labor.js"></script>
+<script src="code_family.js"></script>
+<script src="code_roman.js"></script>
+<script src="quotes.js"></script>
+<script src="access.js"></script>
+<script>
+  const tg = window.Telegram ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  function triggerHaptic(style = 'light') {
+    if (tg && tg.HapticFeedback) {
+      if (style === 'success') tg.HapticFeedback.notificationOccurred('success');
+      else if (style === 'warning') tg.HapticFeedback.notificationOccurred('warning');
+      else tg.HapticFeedback.impactOccurred(style);
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast-notify');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  /* ================= ХРАНИЛИЩА (localStorage) ================= */
+  const STORAGE_LEARNED = 'nomos_jurfak_learned_v1';
+  const STORAGE_PROFILE = 'nomos_jurfak_profile_v1';
+  const STORAGE_FAV = 'nomos_jurfak_fav_v1';
+  const STORAGE_REVISE = 'nomos_jurfak_revise_v1';
+  const STORAGE_RECORDS = 'nomos_jurfak_records_v3';
+  const STORAGE_DOSSIER = 'nomos_jurfak_dossier_v1';
+
+  let learnedTickets = JSON.parse(localStorage.getItem(STORAGE_LEARNED) || '{}');
+  let userProfile = JSON.parse(localStorage.getItem(STORAGE_PROFILE) || 'null') || {
+    name: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
+      ? [tg.initDataUnsafe.user.first_name, tg.initDataUnsafe.user.last_name].filter(Boolean).join(' ')
+      : 'Студент-юрист',
+    course: '2 курс', group: 'Юрфак', goal: 'Закрыть сессию без долгов', fontSize: 15, themisOpacity: 0.24
+  };
+  let favoritesMap = JSON.parse(localStorage.getItem(STORAGE_FAV) || '{}');
+  let reviseMap = JSON.parse(localStorage.getItem(STORAGE_REVISE) || '{}');
+  let recordsMap = JSON.parse(localStorage.getItem(STORAGE_RECORDS) || '{}');
+  let dossierList = JSON.parse(localStorage.getItem(STORAGE_DOSSIER) || '[]');
+
+  function getDefaultSubjectMeta(sub) {
+    const t = (sub.title || '').toLowerCase();
+    if (t.includes('этик') || (t.includes('культур') && t.includes('общен'))) return { semester: 'sem1', control: 'exam' };
+    if (t.includes('конституц')) return { semester: 'sem1', control: 'exam' };
+    if (t.includes('административ')) return { semester: 'sem1', control: 'exam' };
+    if (t.includes('римск')) return { semester: 'sem1', control: 'exam' };
+    if (t.includes('истор')) return { semester: 'sem1', control: 'diff' };
+    if (t.includes('семейн')) return { semester: 'sem1', control: 'diff' };
+    if (t.includes('иностран') || t.includes('англ')) return { semester: 'sem1', control: 'credit' };
+    if (t.includes('физ')) return { semester: 'sem1', control: 'credit' };
+    if (t.includes('финанс')) return { semester: 'sem1', control: 'credit' };
+    if (t.includes('эконом')) return { semester: 'sem1', control: 'credit' };
+    return { semester: 'none', control: 'exam' };
+  }
+
+  function getSubjectRecord(sub) {
+    const def = getDefaultSubjectMeta(sub);
+    const saved = recordsMap[sub.id] || {};
+    return {
+      semester: saved.semester || def.semester, control: saved.control || def.control,
+      status: saved.status || 'preparing', grade: saved.grade || '', note: saved.note || ''
+    };
+  }
+
+  let currentScreen = 'subjects', activeSession = 'sem1', prevScreenBeforeDetail = 'subjects', activeProfileTab = 'recordbook';
+  let selectedSubject = null, selectedCode = null, selectedChapter = null, currentBranch = 'tickets', selectedItem = null;
+  let currentFilter = 'all', activeVariantTab = 'v1', readerFontSize = userProfile.fontSize || 15, searchScope = 'all', activeQuoteCategory = 'Все';
+
+  function applyUserVisualPrefs() {
+    document.documentElement.style.setProperty('--reader-size', readerFontSize + 'px');
+    const wm = document.querySelector('.themis-watermark');
+    if (wm) wm.style.opacity = userProfile.themisOpacity !== undefined ? userProfile.themisOpacity : 0.24;
+    const greet = document.getElementById('header-user-greeting');
+    if (greet && userProfile.name) greet.textContent = `${userProfile.name} • ${userProfile.course || 'Сессия'}`;
+  }
+  applyUserVisualPrefs();
+
+  function openResetModal() { triggerHaptic('warning'); document.getElementById('reset-modal').classList.add('open'); }
+  function closeResetModal() { triggerHaptic('light'); document.getElementById('reset-modal').classList.remove('open'); }
+  function confirmFullReset() {
+    triggerHaptic('warning');
+    [STORAGE_LEARNED, STORAGE_PROFILE, STORAGE_FAV, STORAGE_REVISE, STORAGE_RECORDS, STORAGE_DOSSIER].forEach(k => localStorage.removeItem(k));
+    learnedTickets = {}; favoritesMap = {}; reviseMap = {}; recordsMap = {}; dossierList = [];
+    userProfile = {
+      name: (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
+        ? [tg.initDataUnsafe.user.first_name, tg.initDataUnsafe.user.last_name].filter(Boolean).join(' ') : 'Студент-юрист',
+      course: '2 курс', group: 'Юрфак', goal: 'Закрыть сессию без долгов', fontSize: 15, themisOpacity: 0.24
+    };
+    readerFontSize = 15; applyUserVisualPrefs(); closeResetModal(); renderProfileHeader(); renderProfileTabContent(); updateGlobalDashboard();
+    showToast('🔄 Весь прогресс сброшен до базовых настроек');
+  }
+
+  function changeFontSize(delta) {
+    triggerHaptic('light');
+    readerFontSize = Math.min(20, Math.max(13, readerFontSize + delta));
+    userProfile.fontSize = readerFontSize;
+    localStorage.setItem(STORAGE_PROFILE, JSON.stringify(userProfile));
+    document.documentElement.style.setProperty('--reader-size', readerFontSize + 'px');
+  }
+
+  function toggleStealthMode() {
+    triggerHaptic('medium');
+    document.body.classList.toggle('stealth-mode');
+    document.getElementById('stealth-btn').classList.toggle('active', document.body.classList.contains('stealth-mode'));
+  }
+
+  function updateNavState() {
+    if (tg && tg.BackButton) {
+      if (currentScreen === 'subjects') tg.BackButton.hide();
+      else tg.BackButton.show();
+    }
+  }
+
+  if (tg && tg.BackButton) {
+    tg.BackButton.onClick(() => {
+      if (currentScreen === 'detail') goBackFromDetail();
+      else if (currentScreen === 'code-articles') openCode(selectedCode.id);
+      else if (currentScreen === 'code-chapters') openCodesLibrary();
+      else if (currentScreen === 'codes' || currentScreen === 'tickets' || currentScreen === 'profile' || currentScreen === 'quotes') goHome();
+    });
+  }
+
+  function switchScreen(name) {
+    document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+    const target = document.getElementById(`screen-${name}`);
+    if (target) target.classList.add('active');
+    currentScreen = name; updateNavState(); window.scrollTo(0, 0);
+  }
+
+  function goHome() {
+    triggerHaptic('light');
+    document.body.classList.remove('stealth-mode');
+    const sb = document.getElementById('stealth-btn'); if (sb) sb.classList.remove('active');
+    selectedSubject = null; selectedCode = null; selectedChapter = null; selectedItem = null;
+    renderSubjects(); switchScreen('subjects');
+  }
+
+  function goBackFromDetail() {
+    triggerHaptic('light');
+    document.body.classList.remove('stealth-mode');
+    const sb = document.getElementById('stealth-btn'); if (sb) sb.classList.remove('active');
+    if (prevScreenBeforeDetail === 'profile') { openProfile(activeProfileTab); return; }
+    if (selectedItem && selectedItem.type === 'code' && selectedCode) {
+      if (selectedChapter) { renderCodeArticles(); switchScreen('code-articles'); }
+      else { renderCodeChapters(); switchScreen('code-chapters'); }
+    } else if (selectedSubject) { renderBranchList(); switchScreen('tickets'); }
+    else { goHome(); }
+  }
+
+  function switchSession(sem) {
+    triggerHaptic('light'); activeSession = sem;
+    ['sem1', 'sem2', 'all'].forEach(key => {
+      const btn = document.getElementById(`sess-btn-${key}`);
+      if (btn) btn.classList.toggle('active', sem === key);
+    });
+    renderSubjects();
+  }
+
+  function updateGlobalDashboard() {
+    if (typeof EXAM_DATA === 'undefined') return;
+    const favCount = Object.keys(favoritesMap).length, revCount = Object.keys(reviseMap).length;
+    const passedCount = EXAM_DATA.filter(s => getSubjectRecord(s).status === 'passed').length;
+    const qFav = document.getElementById('quick-fav-count'), qRev = document.getElementById('quick-revise-count');
+    const qPas = document.getElementById('quick-passed-count'), allBtn = document.getElementById('sess-btn-all');
+    if (qFav) qFav.textContent = `⭐ ${favCount}`;
+    if (qRev) qRev.textContent = `📌 ${revCount}`;
+    if (qPas) qPas.textContent = `🎓 ${passedCount}/${EXAM_DATA.length}`;
+    if (allBtn) allBtn.textContent = `📚 Все (${EXAM_DATA.length})`;
+  }
+
+  function openRandomTicket() {
+    if (typeof EXAM_DATA === 'undefined') return;
+    const pool = [];
+    EXAM_DATA.forEach(sub => { if (sub.tickets && sub.tickets.length) sub.tickets.forEach(t => pool.push({ sub, t })); });
+    if (!pool.length) return;
+    const unlearned = pool.filter(x => !learnedTickets[x.t.id]);
+    const source = unlearned.length ? unlearned : pool;
+    const pick = source[Math.floor(Math.random() * source.length)];
+    selectedSubject = pick.sub; selectedCode = null; selectedChapter = null;
+    currentBranch = 'tickets'; prevScreenBeforeDetail = 'subjects';
+    openItemDetail(pick.t, 'ticket');
+  }
+
+  /* ================= ЦИТАТЫ ЮРИСТОВ И ФИЛОСОФОВ ================= */
+  function openQuotesScreen() { triggerHaptic('light'); activeQuoteCategory = 'Все'; renderQuotesScreen(); switchScreen('quotes'); }
+  function setQuoteCategory(cat) { triggerHaptic('light'); activeQuoteCategory = cat; renderQuotesScreen(); }
+  function copyQuoteItem(idx) {
+    const q = (window.LEGAL_QUOTES || [])[idx]; if (!q) return;
+    const text = `«${q.quote}»\n— ${q.author}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => { triggerHaptic('success'); showToast('📋 Цитата скопирована!'); }).catch(() => fallbackCopyText(text));
+    } else { fallbackCopyText(text); }
+  }
+  function renderQuotesScreen() {
+    const filterRow = document.getElementById('quotes-filter-row'), container = document.getElementById('quotes-list');
+    filterRow.innerHTML = ''; container.innerHTML = '';
+    const allQuotes = window.LEGAL_QUOTES || [];
+    if (!allQuotes.length) { container.innerHTML = `<div class="empty-state">Файл <b>quotes.js</b> не найден в папке с index.html.</div>`; return; }
+    ['Все', ...new Set(allQuotes.map(q => q.category))].forEach(cat => {
+      const chip = document.createElement('button');
+      chip.className = `scope-chip ${activeQuoteCategory === cat ? 'active' : ''}`;
+      chip.textContent = cat; chip.onclick = () => setQuoteCategory(cat); filterRow.appendChild(chip);
+    });
+    allQuotes.forEach((q, realIdx) => {
+      if (activeQuoteCategory !== 'Все' && q.category !== activeQuoteCategory) return;
+      const card = document.createElement('div'); card.className = 'form-card'; card.style.borderLeft = '4px solid var(--gold-primary)';
+      card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;"><span class="ticket-num">${q.author}</span><span class="badge-stub">${q.category}</span></div><div style="font-family:var(--font-serif); font-size:16px; line-height:1.48; color:#fff; margin-bottom:10px;">«${q.quote}»</div>${q.context ? `<div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">💡 ${q.context}</div>` : ''}<button class="btn-copy-share btn-copy" style="width:100%;" onclick="copyQuoteItem(${realIdx})">📋 Скопировать цитату</button>`;
+      container.appendChild(card);
+    });
+  }
+
+  /* ================= ИЗБРАННОЕ, ПОДУЧИТЬ И КОПИРОВАНИЕ ОТВЕТОВ ================= */
+  function getItemUniqueKey(item, type, topicNum = 1) {
+    if (type === 'ticket') return `ticket::${selectedSubject.id}::${item.id}`;
+    if (type === 'code') return `code::${selectedCode.id}::${item.num}`;
+    return `topic::${selectedSubject.id}::${topicNum}`;
+  }
+  function buildItemMeta(item, type, topicNum = 1) {
+    if (type === 'ticket') return { type: 'ticket', subId: selectedSubject.id, ticketId: item.id, badge: `${selectedSubject.title} • Вопрос №${item.number}`, title: item.title };
+    if (type === 'code') return { type: 'code', codeId: selectedCode.id, artNum: item.num, chapter: item.chapter || null, badge: `${selectedCode.shortTitle || selectedCode.title} • ${item.num}`, title: item.title };
+    return { type: 'topic', subId: selectedSubject.id, topicNum: topicNum, badge: `${selectedSubject.title} • Тема ${topicNum}`, title: item.title };
+  }
+  function toggleFavoriteCurrent() {
+    if (!selectedItem) return;
+    const key = getItemUniqueKey(selectedItem.data, selectedItem.type, selectedItem.topicNum);
+    if (favoritesMap[key]) { delete favoritesMap[key]; triggerHaptic('light'); showToast('Убрано из избранного'); }
+    else { favoritesMap[key] = buildItemMeta(selectedItem.data, selectedItem.type, selectedItem.topicNum); triggerHaptic('success'); showToast('⭐ Добавлено в избранное'); }
+    localStorage.setItem(STORAGE_FAV, JSON.stringify(favoritesMap)); updateDetailActionButtons(); updateGlobalDashboard();
+  }
+  function toggleReviseCurrent() {
+    if (!selectedItem) return;
+    const key = getItemUniqueKey(selectedItem.data, selectedItem.type, selectedItem.topicNum);
+    if (reviseMap[key]) { delete reviseMap[key]; triggerHaptic('light'); showToast('Убрано из списка «Подучить»'); }
+    else { reviseMap[key] = buildItemMeta(selectedItem.data, selectedItem.type, selectedItem.topicNum); triggerHaptic('success'); showToast('📌 Добавлено в «Подучить»'); }
+    localStorage.setItem(STORAGE_REVISE, JSON.stringify(reviseMap)); updateDetailActionButtons(); updateGlobalDashboard();
+  }
+  function updateDetailActionButtons() {
+    if (!selectedItem) return;
+    const key = getItemUniqueKey(selectedItem.data, selectedItem.type, selectedItem.topicNum);
+    const favBtn = document.getElementById('fav-btn'), revBtn = document.getElementById('revise-btn');
+    if (favBtn) { favBtn.textContent = favoritesMap[key] ? '⭐' : '☆'; favBtn.classList.toggle('active', !!favoritesMap[key]); }
+    if (revBtn) { revBtn.classList.toggle('study-active', !!reviseMap[key]); }
+  }
+  function openSavedBookmark(meta) {
+    prevScreenBeforeDetail = 'profile';
+    if (meta.type === 'code') {
+      const code = (window.LEGAL_CODES || []).find(c => c.id === meta.codeId);
+      const art = code && (code.articles || []).find(a => a.num === meta.artNum);
+      if (!art) return;
+      selectedSubject = null; selectedCode = code; selectedChapter = meta.chapter || art.chapter || null; openItemDetail(art, 'code');
+    } else if (meta.type === 'ticket') {
+      const sub = (EXAM_DATA || []).find(s => s.id === meta.subId);
+      const t = sub && (sub.tickets || []).find(x => x.id === meta.ticketId);
+      if (!t) return;
+      selectedCode = null; selectedChapter = null; selectedSubject = sub; currentBranch = 'tickets'; openItemDetail(t, 'ticket');
+    } else if (meta.type === 'topic') {
+      const sub = (EXAM_DATA || []).find(s => s.id === meta.subId);
+      const tp = sub && sub.courseTopics && sub.courseTopics[meta.topicNum - 1];
+      if (!tp) return;
+      selectedCode = null; selectedChapter = null; selectedSubject = sub; currentBranch = 'course'; openItemDetail(tp, 'topic', meta.topicNum);
+    }
+  }
+  function getCleanCurrentText() {
+    const header = document.getElementById('detail-ticket-num')?.innerText || '';
+    const title = document.getElementById('detail-question-title')?.innerText || '';
+    const bodyText = document.getElementById('answer-display-area')?.innerText.trim() || '';
+    return `⚖️ НОМОС • ${header}\n📌 ${title}\n\n${bodyText}`;
+  }
+  function copyCurrentAnswer() {
+    const text = getCleanCurrentText(); if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => { triggerHaptic('success'); showToast('📋 Ответ скопирован в буфер!'); }).catch(() => fallbackCopyText(text));
+    } else { fallbackCopyText(text); }
+  }
+  function fallbackCopyText(text) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); triggerHaptic('success'); showToast('📋 Скопировано!'); } catch (e) { showToast('Не удалось скопировать'); }
+    document.body.removeChild(ta);
+  }
+  function shareCurrentCheatSheet() {
+    triggerHaptic('medium');
+    const text = getCleanCurrentText();
+    const shortText = text.length > 3500 ? text.slice(0, 3500) + '...' : text;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(`https://t.me{encodeURIComponent(' ')}&text=${encodeURIComponent(shortText)}`);
+    else if (navigator.share) navigator.share({ title: 'Шпора из НОМОС', text: shortText }).catch(() => {});
+    else { copyCurrentAnswer(); showToast('📋 Скопировано для отправки другу!'); }
+  }
+  /* ================= ЛИЧНЫЙ КАБИНЕТ (ЗАЧЕТКА, ДОСЬЕ, ИЗБРАННОЕ, ПОДУЧИТЬ, СБРОС) ================= */
+  function openProfile(tab = 'recordbook') { triggerHaptic('light'); activeProfileTab = tab; renderProfileHeader(); switchProfileTab(tab); switchScreen('profile'); }
+  function renderProfileHeader() {
+    document.getElementById('profile-display-name').textContent = userProfile.name || 'Студент-юрист';
+    document.getElementById('profile-display-meta').textContent = `${userProfile.course || 'Курс не указан'} • ${userProfile.group || 'Юрфак'} • Цель: ${userProfile.goal || 'Сдать сессию'}`;
+    const avBox = document.getElementById('profile-avatar-box');
+    const tgPhoto = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.photo_url;
+    if (tgPhoto) avBox.innerHTML = `<img src="${tgPhoto}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+    else avBox.textContent = (userProfile.name || 'Ю').trim().charAt(0).toUpperCase();
+    const totalSubs = (typeof EXAM_DATA !== 'undefined') ? EXAM_DATA.length : 14;
+    let passed = 0, gradeSum = 0, gradeCount = 0;
+    if (typeof EXAM_DATA !== 'undefined') {
+      EXAM_DATA.forEach(s => {
+        const rec = getSubjectRecord(s);
+        if (rec.status === 'passed') { passed++; const numGrade = Number(rec.grade); if (numGrade >= 3 && numGrade <= 5) { gradeSum += numGrade; gradeCount++; } }
+      });
+    }
+    document.getElementById('p-stat-passed').textContent = `${passed} / ${totalSubs}`;
+    document.getElementById('p-stat-gpa').textContent = gradeCount ? (gradeSum / gradeCount).toFixed(2) : '—';
+    document.getElementById('p-stat-revise').textContent = Object.keys(reviseMap).length;
+  }
+  function switchProfileTab(tab) {
+    triggerHaptic('light'); activeProfileTab = tab;
+    ['recordbook', 'teachers', 'favorites', 'torevise', 'settings'].forEach(t => {
+      const btn = document.getElementById(`ptab-${t}`); if (btn) btn.classList.toggle('active', t === tab);
+    });
+    renderProfileTabContent();
+  }
+  function updateSubjectRecord(subId, field, value) {
+    const sub = (EXAM_DATA || []).find(s => s.id === subId);
+    const current = sub ? getSubjectRecord(sub) : { semester: 'sem1', control: 'exam', status: 'preparing', grade: '', note: '' };
+    current[field] = value; recordsMap[subId] = current;
+    localStorage.setItem(STORAGE_RECORDS, JSON.stringify(recordsMap)); renderProfileHeader(); updateGlobalDashboard();
+  }
+  function addTeacherDossier() {
+    const name = document.getElementById('dos-name').value.trim(), subject = document.getElementById('dos-subject').value.trim();
+    const attitude = document.getElementById('dos-attitude').value, rating = document.getElementById('dos-rating').value, note = document.getElementById('dos-note').value.trim();
+    if (!name) { showToast('Введите ФИО или имя преподавателя'); return; }
+    dossierList.unshift({ id: 'dos_' + Date.now(), name, subject: subject || 'Дисциплина не указана', attitude, rating, note });
+    localStorage.setItem(STORAGE_DOSSIER, JSON.stringify(dossierList)); triggerHaptic('success'); showToast('👨‍🏫 Карточка добавлена'); renderProfileTabContent();
+  }
+  function deleteTeacherDossier(id) { dossierList = dossierList.filter(d => d.id !== id); localStorage.setItem(STORAGE_DOSSIER, JSON.stringify(dossierList)); triggerHaptic('light'); renderProfileTabContent(); }
+  function getAttitudeBadgeHtml(att) {
+    if (att === 'loyal') return `<span class="dossier-badge att-loyal">🔥 Лояльный / на одной волне</span>`;
+    if (att === 'strict') return `<span class="dossier-badge att-strict">⚖️ Строгий, но справедливый</span>`;
+    if (att === 'picky') return `<span class="dossier-badge att-picky">🧊 Придирчивый</span>`;
+    if (att === 'bad') return `<span class="dossier-badge att-bad">💢 Плохое отношение</span>`;
+    return `<span class="dossier-badge att-mood">🎲 Зависит от настроения</span>`;
+  }
+  function renderProfileTabContent() {
+    const box = document.getElementById('profile-tab-content'); box.innerHTML = '';
+    if (activeProfileTab === 'recordbook') {
+      if (typeof EXAM_DATA === 'undefined') return;
+      EXAM_DATA.forEach(sub => {
+        const rec = getSubjectRecord(sub), card = document.createElement('div'); card.className = 'form-card';
+        card.style.borderLeft = rec.status === 'passed' ? '4px solid var(--success)' : (rec.status === 'retake' ? '4px solid var(--warn)' : '4px solid var(--nomos-blue)');
+        card.innerHTML = `<div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;"><span style="font-size:20px;">${sub.icon || '📘'}</span><div style="font-weight:700; font-size:15px; color:var(--text-main);">${sub.title}</div></div><div class="form-row-2" style="margin-bottom:8px;"><div><label class="form-label">Сессия</label><select class="form-select" onchange="updateSubjectRecord('${sub.id}', 'semester', this.value)"><option value="sem1" ${rec.semester==='sem1'?'selected':''}>❄️ Зимняя</option><option value="sem2" ${rec.semester==='sem2'?'selected':''}>☀️ Летняя</option><option value="none" ${rec.semester==='none'?'selected':''}>📚 Без сессии</option></select></div><div><label class="form-label">Контроль</label><select class="form-select" onchange="updateSubjectRecord('${sub.id}', 'control', this.value)"><option value="exam" ${rec.control==='exam'?'selected':''}>Экзамен</option><option value="diff" ${rec.control==='diff'?'selected':''}>Диф. зачёт</option><option value="credit" ${rec.control==='credit'?'selected':''}>Зачёт</option></select></div></div><div class="form-row-2"><div><label class="form-label">Статус</label><select class="form-select" onchange="updateSubjectRecord('${sub.id}', 'status', this.value); renderProfileTabContent();"><option value="preparing" ${rec.status==='preparing'?'selected':''}>⏳ Готовлюсь</option><option value="passed" ${rec.status==='passed'?'selected':''}>✅ Сдано</option><option value="retake" ${rec.status==='retake'?'selected':''}>🔄 Пересдача</option></select></div><div><label class="form-label">Оценка</label><select class="form-select" onchange="updateSubjectRecord('${sub.id}', 'grade', this.value)"><option value="" ${!rec.grade?'selected':''}>— Нет —</option><option value="5" ${rec.grade==='5'?'selected':''}>5 (Отлично)</option><option value="4" ${rec.grade==='4'?'selected':''}>4 (Хорошо)</option><option value="3" ${rec.grade==='3'?'selected':''}>3 (Удовл.)</option><option value="pass" ${rec.grade==='pass'?'selected':''}>Зачёт</option></select></div></div><label class="form-label">Заметка</label><textarea class="form-textarea" placeholder="Как сдал / заметка..." oninput="updateSubjectRecord('${sub.id}', 'note', this.value)">${rec.note || ''}</textarea>`;
+        box.appendChild(card);
+      }); return;
+    }
+    if (activeProfileTab === 'teachers') {
+      const form = document.createElement('div'); form.className = 'form-card'; form.style.borderColor = 'var(--border-gold)';
+      form.innerHTML = `<div style="font-family:var(--font-serif); font-size:17px; font-weight:700; color:var(--gold-bright); margin-bottom:10px;">🕵️‍♂️ Добавить преподавателя в досье</div><div class="form-row-2"><div><label class="form-label">ФИО преподавателя</label><input type="text" id="dos-name" class="form-input" placeholder="Иванов И.И."></div><div><label class="form-label">Предмет</label><input type="text" id="dos-subject" class="form-input" placeholder="Конституционное право"></div></div><div class="form-row-2"><div><label class="form-label">Отношение ко мне</label><select id="dos-attitude" class="form-select"><option value="loyal">🔥 Лояльный / на одной волне</option><option value="strict">⚖️ Строгий, но справедливый</option><option value="picky">🧊 Придирчивый</option><option value="bad">💢 Плохое отношение</option><option value="mood">🎲 Зависит от настроения</option></select></div><div><label class="form-label">Мой рейтинг</label><select id="dos-rating" class="form-select"><option value="⭐⭐⭐⭐⭐">⭐⭐⭐⭐⭐ (5/5)</option><option value="⭐⭐⭐⭐">⭐⭐⭐⭐ (4/5)</option><option value="⭐⭐⭐">⭐⭐⭐ (3/5)</option><option value="⭐⭐">⭐⭐ (2/5)</option><option value="⭐">⭐ (1/5)</option></select></div></div><label class="form-label">Моё мнение и лайфхаки</label><textarea id="dos-note" class="form-textarea" placeholder="Что любит спрашивать, как лучше отвечать..."></textarea><button class="btn-learned" style="margin-top:12px;" onclick="addTeacherDossier()">➕ Сохранить в досье</button>`;
+      box.appendChild(form);
+      if (!dossierList.length) { box.innerHTML += `<div class="empty-state">Досье пока пусто. Добавьте первого преподавателя выше.</div>`; return; }
+      dossierList.forEach(item => {
+        const card = document.createElement('div'); card.className = 'form-card';
+        card.style.borderLeft = (item.attitude === 'bad' || item.attitude === 'picky') ? '4px solid var(--danger)' : (item.attitude === 'loyal' ? '4px solid var(--success)' : '4px solid var(--gold-primary)');
+        card.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;"><div><div style="font-weight:700; font-size:16px; color:var(--text-main);">${item.name}</div><div style="font-size:12px; color:var(--text-muted);">${item.subject}</div></div><span class="badge-stub" style="cursor:pointer;" onclick="deleteTeacherDossier('${item.id}')">Удалить</span></div><div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px;">${getAttitudeBadgeHtml(item.attitude)}<span style="font-size:12px;">${item.rating}</span></div>${item.note ? `<div style="font-size:13.5px; color:var(--text-secondary); background:rgba(9,13,19,0.6); padding:10px 12px; border-radius:10px;">💬 ${item.note}</div>` : ''}`;
+        box.appendChild(card);
+      }); return;
+    }
+    if (activeProfileTab === 'favorites') {
+      const keys = Object.keys(favoritesMap);
+      if (!keys.length) { box.innerHTML = `<div class="empty-state">В избранном пока пусто. Нажимайте <b>☆</b> внутри любого вопроса.</div>`; return; }
+      keys.forEach(k => {
+        const meta = favoritesMap[k], card = document.createElement('div'); card.className = 'ticket-card topic-card';
+        card.innerHTML = `<div class="ticket-header"><span class="ticket-num">⭐ ${meta.badge}</span><span class="badge-stub" onclick="event.stopPropagation(); delete favoritesMap['${k}']; localStorage.setItem(STORAGE_FAV, JSON.stringify(favoritesMap)); renderProfileTabContent(); updateGlobalDashboard();">Удалить</span></div><div class="ticket-preview">${meta.title}</div>`;
+        card.onclick = () => openSavedBookmark(meta); box.appendChild(card);
+      }); return;
+    }
+    if (activeProfileTab === 'torevise') {
+      const keys = Object.keys(reviseMap);
+      if (!keys.length) { box.innerHTML = `<div class="empty-state">Список «Надо подучить» пуст. Нажимайте <b>📌</b> внутри сложных вопросов.</div>`; return; }
+      keys.forEach(k => {
+        const meta = reviseMap[k], card = document.createElement('div'); card.className = 'ticket-card'; card.style.borderLeftColor = 'var(--warn)';
+        card.innerHTML = `<div class="ticket-header"><span class="ticket-num">📌 ${meta.badge}</span><span class="badge-learned" onclick="event.stopPropagation(); delete reviseMap['${k}']; localStorage.setItem(STORAGE_REVISE, JSON.stringify(reviseMap)); renderProfileTabContent(); renderProfileHeader(); updateGlobalDashboard();">✓ Повторил</span></div><div class="ticket-preview">${meta.title}</div>`;
+        card.onclick = () => openSavedBookmark(meta); box.appendChild(card);
+      }); return;
+    }
+    if (activeProfileTab === 'settings') {
+      box.innerHTML = `<div class="form-card"><label class="form-label">Ваше имя</label><input type="text" id="set-name" class="form-input" value="${userProfile.name || ''}"><div class="form-row-2"><div><label class="form-label">Курс</label><select id="set-course" class="form-select"><option value="1 курс" ${userProfile.course==='1 курс'?'selected':''}>1 курс</option><option value="2 курс" ${userProfile.course==='2 курс'?'selected':''}>2 курс</option><option value="3 курс" ${userProfile.course==='3 курс'?'selected':''}>3 курс</option><option value="4 курс" ${userProfile.course==='4 курс'?'selected':''}>4 курс</option></select></div><div><label class="form-label">Группа</label><input type="text" id="set-group" class="form-input" value="${userProfile.group || ''}"></div></div><label class="form-label">Цель на сессию</label><input type="text" id="set-goal" class="form-input" value="${userProfile.goal || ''}"><label class="form-label">Яркость Фемиды (${Math.round((userProfile.themisOpacity ?? 0.24)*100)}%)</label><input type="range" min="0" max="0.45" step="0.03" value="${userProfile.themisOpacity ?? 0.24}" style="width:100%; accent-color:#d4af37;" oninput="userProfile.themisOpacity = parseFloat(this.value); applyUserVisualPrefs();"><button class="btn-learned" style="margin-top:16px;" onclick="saveProfileSettings()">💾 Сохранить настройки</button><button class="btn-danger-zone" onclick="openResetModal()">🗑️ Сбросить весь прогресс и настройки</button></div>`;
+    }
+  }
+  function saveProfileSettings() {
+    triggerHaptic('success');
+    userProfile.name = document.getElementById('set-name').value.trim() || 'Студент-юрист';
+    userProfile.course = document.getElementById('set-course').value;
+    userProfile.group = document.getElementById('set-group').value.trim() || 'Юрфак';
+    userProfile.goal = document.getElementById('set-goal').value.trim() || 'Сдать сессию';
+    localStorage.setItem(STORAGE_PROFILE, JSON.stringify(userProfile)); applyUserVisualPrefs(); renderProfileHeader(); showToast('💾 Настройки сохранены');
+  }
+
+  /* ================= КОДЕКСЫ, ПОИСК И ЧИТАЛКА ================= */
+  function openCodesLibrary() {
+    triggerHaptic('light'); selectedSubject = null; selectedCode = null; selectedChapter = null;
+    const container = document.getElementById('codes-list'); container.innerHTML = '';
+    const codes = window.LEGAL_CODES || [];
+    if (!codes.length) { container.innerHTML = `<div class="empty-state">Файлы кодексов готовятся.</div>`; switchScreen('codes'); return; }
+    codes.forEach((code, index) => {
+      const count = code.articles ? code.articles.length : 0, card = document.createElement('div');
+      card.className = 'subject-card has-tickets'; card.style.animationDelay = `${index * 0.04}s`;
+      card.innerHTML = `<div class="subject-row"><div class="subject-icon-box">${code.icon || '📜'}</div><div class="subject-info"><div class="subject-top"><div class="subject-name">${code.title}</div><div class="subject-stats">${count} ст.</div></div><div class="subject-teacher">${code.subtitle || ''}</div></div></div>`;
+      card.onclick = () => openCode(code.id); container.appendChild(card);
+    });
+    switchScreen('codes');
+  }
+  function openCode(codeId) {
+    triggerHaptic('light'); selectedCode = (window.LEGAL_CODES || []).find(c => c.id === codeId); selectedChapter = null; if (!selectedCode) return;
+    document.getElementById('current-code-title').textContent = selectedCode.title;
+    document.getElementById('current-code-sub').textContent = selectedCode.subtitle || '';
+    document.getElementById('code-global-search-input').value = ''; renderCodeChapters(); switchScreen('code-chapters');
+  }
+  document.getElementById('code-global-search-input').addEventListener('input', renderCodeChapters);
+  function renderCodeChapters() {
+    if (!selectedCode) return;
+    const container = document.getElementById('code-chapters-list'); container.innerHTML = '';
+    const rawQ = document.getElementById('code-global-search-input').value.trim(), q = rawQ.toLowerCase(), articles = selectedCode.articles || [];
+    if (!articles.length) { container.innerHTML = `<div class="empty-state">Статьи скоро будут добавлены.</div>`; return; }
+    if (q.length >= 1) {
+      const hits = articles.filter(a => String(a.num).toLowerCase().includes(q) || a.title.toLowerCase().includes(q) || (a.text && a.text.toLowerCase().includes(q)));
+      if (!hits.length) { container.innerHTML = `<div class="empty-state">По запросу «${rawQ}» статей не найдено</div>`; return; }
+      const head = document.createElement('div'); head.className = 'list-section-title'; head.textContent = `Найдено статей: ${hits.length}`; container.appendChild(head);
+      hits.forEach(art => {
+        const card = document.createElement('div'); card.className = 'ticket-card topic-card';
+        card.innerHTML = `<div class="ticket-header"><span class="ticket-num">${highlightText(art.num, rawQ)}</span><span class="badge-stub">${art.chapter || ''}</span></div><div class="ticket-preview">${highlightText(art.title, rawQ)}</div>`;
+        card.onclick = () => { selectedChapter = art.chapter || null; prevScreenBeforeDetail = 'code-chapters'; openItemDetail(art, 'code'); };
+        container.appendChild(card);
+      }); return;
+    }
+    const chaptersMap = new Map();
+    articles.forEach(art => { const chName = art.chapter || 'Общие положения'; if (!chaptersMap.has(chName)) chaptersMap.set(chName, []); chaptersMap.get(chName).push(art); });
+    let idx = 0;
+    chaptersMap.forEach((chArticles, chName) => {
+      const rangeText = chArticles.length > 1 ? `${chArticles[0].num} — ${chArticles[chArticles.length - 1].num}` : chArticles[0].num;
+      const card = document.createElement('div'); card.className = 'subject-card has-tickets'; card.style.animationDelay = `${Math.min(idx * 0.03, 0.3)}s`;
+      card.innerHTML = `<div class="subject-row"><div class="subject-icon-box">📑</div><div class="subject-info"><div class="subject-top"><div class="subject-name">${chName}</div><div class="subject-stats">${chArticles.length} ст.</div></div><div class="subject-teacher">${rangeText}</div></div></div>`;
+      card.onclick = () => openCodeChapter(chName); container.appendChild(card); idx++;
+    });
+  }
+  function openCodeChapter(chapterName) {
+    triggerHaptic('light'); selectedChapter = chapterName;
+    document.getElementById('current-chapter-title').textContent = chapterName;
+    document.getElementById('current-chapter-sub').textContent = selectedCode ? selectedCode.title : '';
+    document.getElementById('code-search-input').value = ''; renderCodeArticles(); switchScreen('code-articles');
+  }
+  document.getElementById('code-search-input').addEventListener('input', renderCodeArticles);
+  function renderCodeArticles() {
+    if (!selectedCode) return;
+    const container = document.getElementById('code-articles-list'); container.innerHTML = '';
+    const rawQ = document.getElementById('code-search-input').value.trim(), q = rawQ.toLowerCase();
+    const articles = (selectedCode.articles || []).filter(a => !selectedChapter || (a.chapter || 'Общие положения') === selectedChapter);
+    const filtered = articles.filter(a => !q || String(a.num).toLowerCase().includes(q) || a.title.toLowerCase().includes(q) || (a.text && a.text.toLowerCase().includes(q)));
+    if (!filtered.length) { container.innerHTML = `<div class="empty-state">В этой главе статей не найдено</div>`; return; }
+    filtered.forEach(art => {
+      const card = document.createElement('div'); card.className = 'ticket-card topic-card';
+      card.innerHTML = `<div class="ticket-header"><span class="ticket-num">${highlightText(art.num, rawQ)}</span><span class="badge-stub">${selectedCode.shortTitle || 'Норма'}</span></div><div class="ticket-preview">${highlightText(art.title, rawQ)}</div>`;
+      card.onclick = () => { prevScreenBeforeDetail = 'code-articles'; openItemDetail(art, 'code'); };
+      container.appendChild(card);
+    });
+  }
+
+  function escapeRegExp(str) { return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function highlightText(text, query) { if (!query || !text) return text; try { return String(text).replace(new RegExp(`(${escapeRegExp(query)})`, 'gi'), '<mark class="hl">$1</mark>'); } catch (e) { return text; } }
+  function extractSnippet(htmlStr, query) {
+    if (!htmlStr || !query) return '';
+    const plain = String(htmlStr).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const idx = plain.toLowerCase().indexOf(query.toLowerCase()); if (idx === -1) return '';
+    const start = Math.max(0, idx - 45), end = Math.min(plain.length, idx + query.length + 75);
+    return highlightText((start > 0 ? '...' : '') + plain.slice(start, end) + (end < plain.length ? '...' : ''), query);
+  }
+  function clearGlobalSearch() {
+    document.getElementById('global-search-input').value = ''; searchScope = 'all';
+    document.getElementById('global-search-clear').style.display = 'none';
+    document.getElementById('global-search-results').style.display = 'none';
+    document.getElementById('subjects-wrapper').style.display = 'block';
+  }
+  function setSearchScope(scope) { triggerHaptic('light'); searchScope = scope; runGlobalSearch(); }
+  document.getElementById('global-search-input').addEventListener('input', runGlobalSearch);
+  function runGlobalSearch() {
+    const rawQ = document.getElementById('global-search-input').value.trim(), q = rawQ.toLowerCase();
+    const clearBtn = document.getElementById('global-search-clear'), resBox = document.getElementById('global-search-results'), subWrap = document.getElementById('subjects-wrapper');
+    clearBtn.style.display = rawQ.length > 0 ? 'flex' : 'none';
+    if (!q || q.length < 2) { resBox.style.display = 'none'; subWrap.style.display = 'block'; return; }
+    subWrap.style.display = 'none'; resBox.style.display = 'block'; resBox.innerHTML = '';
+    const codeHits = [], ticketHits = [], topicHits = [];
+    (window.LEGAL_CODES || []).forEach(code => (code.articles || []).forEach(art => { if (`${art.num} ${art.title} ${art.text || ''}`.toLowerCase().includes(q)) codeHits.push({ code, item: art, type: 'code', snippet: extractSnippet(art.text, rawQ) }); }));
+    (EXAM_DATA || []).forEach(sub => {
+      (sub.tickets || []).forEach(t => { const allVar = t.variants ? Object.values(t.variants).join(' ') : ''; if (`билет ${t.number} вопрос ${t.number} ${t.title} ${allVar}`.toLowerCase().includes(q)) ticketHits.push({ sub, item: t, type: 'ticket', snippet: extractSnippet(allVar, rawQ) }); });
+      (sub.courseTopics || []).forEach((tp, idx) => { if (`${tp.title} ${tp.content || ''}`.toLowerCase().includes(q)) topicHits.push({ sub, item: tp, type: 'topic', idx: idx + 1, snippet: extractSnippet(tp.content, rawQ) }); });
+    });
+    const totalFound = codeHits.length + ticketHits.length + topicHits.length;
+    const scopeBar = document.createElement('div'); scopeBar.className = 'search-scope-row';
+    scopeBar.innerHTML = `<button class="scope-chip ${searchScope==='all'?'active':''}" onclick="setSearchScope('all')">Все (${totalFound})</button><button class="scope-chip ${searchScope==='codes'?'active':''}" onclick="setSearchScope('codes')">📜 Кодексы (${codeHits.length})</button><button class="scope-chip ${searchScope==='tickets'?'active':''}" onclick="setSearchScope('tickets')">📋 Билеты (${ticketHits.length})</button><button class="scope-chip ${searchScope==='topics'?'active':''}" onclick="setSearchScope('topics')">📖 Конспекты (${topicHits.length})</button>`;
+    resBox.appendChild(scopeBar);
+    if (!totalFound) { resBox.innerHTML += `<div class="empty-state">По запросу «<b>${rawQ}</b>» ничего не найдено.</div>`; return; }
+    let pool = searchScope === 'all' ? [...codeHits, ...ticketHits, ...topicHits] : (searchScope === 'codes' ? codeHits : (searchScope === 'tickets' ? ticketHits : topicHits));
+    pool.slice(0, 40).forEach(h => {
+      const card = document.createElement('div'); card.className = `ticket-card ${h.type !== 'ticket' ? 'topic-card' : ''}`;
+      let sLbl = h.type === 'code' ? `📜 ${h.code.shortTitle || h.code.title}` : (h.type === 'ticket' ? `📋 ${h.sub.title}` : `📖 ${h.sub.title}`);
+      let bLbl = h.type === 'code' ? highlightText(h.item.num, rawQ) : (h.type === 'ticket' ? `Билет №${h.item.number}` : `Тема ${h.idx}`);
+      card.innerHTML = `<div class="ticket-header"><span class="ticket-num">${sLbl}</span><span class="badge-stub">${bLbl}</span></div><div class="ticket-preview">${highlightText(h.item.title, rawQ)}</div>${h.snippet ? `<div class="ticket-snippet">${h.snippet}</div>` : ''}`;
+      card.onclick = () => {
+        prevScreenBeforeDetail = 'subjects';
+        if (h.type === 'code') { selectedSubject = null; selectedCode = h.code; selectedChapter = h.item.chapter || null; openItemDetail(h.item, 'code'); }
+        else { selectedCode = null; selectedChapter = null; selectedSubject = h.sub; currentBranch = h.type === 'ticket' ? 'tickets' : 'course'; openItemDetail(h.item, h.type, h.idx || 1); }
+      };
+      resBox.appendChild(card);
+    });
+  }
+
+  function renderSubjectCardElement(sub, index) {
+    const rec = getSubjectRecord(sub), totalTickets = sub.tickets ? sub.tickets.length : 0, totalTopics = sub.courseTopics ? sub.courseTopics.length : 0;
+    let statusBadge = '';
+    if (rec.status === 'passed') statusBadge = `<span class="grade-pill grade-passed">✅ ${rec.grade === 'pass' ? 'Зачёт' : (rec.grade ? `Оценка: ${rec.grade}` : 'Сдано')}</span>`;
+    else if (rec.status === 'retake') statusBadge = `<span class="grade-pill grade-retake">🔄 Пересдача</span>`;
+    const card = document.createElement('div'); card.className = `subject-card ${totalTickets > 0 ? 'has-tickets' : ''}`; card.style.animationDelay = `${Math.min(index * 0.03, 0.35)}s`;
+    card.innerHTML = `<div class="subject-row"><div class="subject-icon-box">${sub.icon || '📘'}</div><div class="subject-info"><div class="subject-top"><div class="subject-name">${sub.title}</div>${totalTickets > 0 ? `<div class="subject-stats">📋 ${totalTickets} бил.</div>` : `<div class="subject-course-badge">📖 ${totalTopics} тем</div>`}</div>${statusBadge ? `<div class="subject-teacher">${statusBadge}</div>` : ''}</div></div>`;
+    card.onclick = () => openSubject(sub.id); return card;
+  }
+  function renderSubjects() {
+    const container = document.getElementById('subjects-list'); container.innerHTML = ''; updateGlobalDashboard();
+    if (typeof EXAM_DATA === 'undefined') { container.innerHTML = `<div class="empty-state">⚠️ Файл <b>data.js</b> не найден.</div>`; return; }
+    if (activeSession === 'all') { EXAM_DATA.forEach((sub, idx) => container.appendChild(renderSubjectCardElement(sub, idx))); return; }
+    const semSubjects = EXAM_DATA.filter(sub => getSubjectRecord(sub).semester === activeSession);
+    if (activeSession === 'sem2' && !semSubjects.length) {
+      container.innerHTML = `<div class="empty-state" style="border:1px solid var(--border-gold); background:linear-gradient(145deg, rgba(24,35,50,0.9), rgba(13,19,28,0.96)); padding:34px 20px;"><div style="font-size:38px; margin-bottom:10px;">☀️</div><div style="font-family:var(--font-serif); font-size:21px; font-weight:700; color:var(--gold-bright); margin-bottom:8px;">Скоро...</div><div style="color:var(--text-secondary); font-size:13.5px; line-height:1.55; margin-bottom:14px;">Список экзаменов и зачётов на <b>2 семестр (Летнюю сессию)</b> ещё формируется.</div><div style="font-size:12px; color:var(--text-muted);">Все 14 дисциплин уже доступны во вкладке <b>«📚 Все (14)»</b>.</div></div>`; return;
+    }
+    const groups = [{ key: 'exam', title: '🔥 Экзамены' }, { key: 'diff', title: '⚖️ Дифференцированные зачёты' }, { key: 'credit', title: '✅ Зачёты' }];
+    let animIdx = 0;
+    groups.forEach(grp => {
+      const list = semSubjects.filter(s => getSubjectRecord(s).control === grp.key); if (!list.length) return;
+      const secHeader = document.createElement('div'); secHeader.className = 'list-section-title'; secHeader.textContent = `${grp.title} (${list.length})`; container.appendChild(secHeader);
+      list.forEach(sub => { container.appendChild(renderSubjectCardElement(sub, animIdx)); animIdx++; });
+    });
+  }
+  function openSubject(id) {
+    triggerHaptic('light'); selectedCode = null; selectedChapter = null;
+    selectedSubject = EXAM_DATA.find(s => s.id === id); if (!selectedSubject) return;
+    document.getElementById('current-subject-title').textContent = selectedSubject.title;
+    document.getElementById('current-subject-teacher').style.display = 'none';
+    const totalTickets = selectedSubject.tickets ? selectedSubject.tickets.length : 0, totalTopics = selectedSubject.courseTopics ? selectedSubject.courseTopics.length : 0;
+    document.getElementById('branch-tickets').textContent = `📋 Билеты (${totalTickets})`;
+    document.getElementById('branch-course').textContent = `📖 Шпаргалки (${totalTopics})`;
+    currentBranch = totalTickets > 0 ? 'tickets' : 'course';
+    document.getElementById('search-input').value = ''; currentFilter = 'all'; updateBranchUI(); renderBranchList(); switchScreen('tickets');
+  }
+  function switchBranch(branch) { triggerHaptic('light'); currentBranch = branch; document.getElementById('search-input').value = ''; updateBranchUI(); renderBranchList(); }
+  function updateBranchUI() {
+    document.getElementById('branch-tickets').classList.toggle('active', currentBranch === 'tickets');
+    document.getElementById('branch-course').classList.toggle('active', currentBranch === 'course');
+    document.getElementById('filter-row').style.display = currentBranch === 'tickets' ? 'flex' : 'none';
+  }
+  function setFilter(type) { triggerHaptic('light'); currentFilter = type; document.getElementById('filter-all').classList.toggle('active', currentFilter === 'all'); document.getElementById('filter-unlearned').classList.toggle('active', currentFilter === 'unlearned'); renderBranchList(); }
+  document.getElementById('search-input').addEventListener('input', renderBranchList);
+  function renderBranchList() {
+    if (!selectedSubject) return;
+    const container = document.getElementById('tickets-list'); container.innerHTML = '';
+    const rawQ = document.getElementById('search-input').value.trim(), q = rawQ.toLowerCase();
+    if (currentBranch === 'tickets') {
+      const tickets = selectedSubject.tickets || []; document.getElementById('tickets-controls').style.display = tickets.length > 0 ? 'block' : 'none';
+      if (!tickets.length) { document.getElementById('current-subject-progress').textContent = 'Билеты еще не опубликованы'; container.innerHTML = `<div class="empty-state">Переключитесь на вкладку <b>«📖 Шпаргалки»</b> выше.</div>`; return; }
+      const done = tickets.filter(t => learnedTickets[t.id]).length;
+      document.getElementById('current-subject-progress').textContent = `Выучено билетов: ${done} из ${tickets.length}`;
+      document.getElementById('filter-all').textContent = `Все (${tickets.length})`;
+      const list = tickets.filter(t => (!(currentFilter === 'unlearned' && learnedTickets[t.id])) && (!q || String(t.number) === q || `вопрос ${t.number}`.includes(q) || `билет ${t.number}`.includes(q) || t.title.toLowerCase().includes(q) || (t.variants && Object.values(t.variants).some(v => v.toLowerCase().includes(q)))));
+      if (!list.length) { container.innerHTML = `<div class="empty-state">Ничего не найдено</div>`; return; }
+      list.forEach(t => {
+        const isLearned = !!learnedTickets[t.id], card = document.createElement('div'); card.className = `ticket-card ${isLearned ? 'learned' : ''}`;
+        card.innerHTML = `<div class="ticket-header"><span class="ticket-num">Вопрос №${t.number}</span>${isLearned ? '<span class="badge-learned">✓ Выучено</span>' : '<span class="badge-stub">3 вар. + устный</span>'}</div><div class="ticket-preview">${highlightText(t.title, rawQ)}</div>`;
+        card.onclick = () => { prevScreenBeforeDetail = 'tickets'; openItemDetail(t, 'ticket'); }; container.appendChild(card);
+      });
+    } else {
+      const topics = selectedSubject.courseTopics || []; document.getElementById('tickets-controls').style.display = topics.length > 0 ? 'block' : 'none';
+      document.getElementById('current-subject-progress').textContent = `Краткий курс и шпаргалки (${topics.length})`;
+      if (!topics.length) { container.innerHTML = `<div class="empty-state">Темы курса готовятся.</div>`; return; }
+      const list = topics.filter(tp => !q || tp.title.toLowerCase().includes(q) || (tp.content && tp.content.toLowerCase().includes(q)));
+      if (!list.length) { container.innerHTML = `<div class="empty-state">Тем не найдено</div>`; return; }
+      list.forEach((tp, idx) => {
+        const card = document.createElement('div'); card.className = 'ticket-card topic-card';
+        card.innerHTML = `<div class="ticket-header"><span class="ticket-num">Тема ${idx + 1}</span><span class="badge-stub">📖 Шпаргалка</span></div><div class="ticket-preview">${highlightText(tp.title, rawQ)}</div>`;
+        card.onclick = () => { prevScreenBeforeDetail = 'tickets'; openItemDetail(tp, 'topic', idx + 1); }; container.appendChild(card);
+      });
+    }
+  }
+  function openItemDetail(item, type, topicNum = 1) {
+    triggerHaptic('medium'); selectedItem = { data: item, type: type, topicNum: topicNum };
+    if (type === 'ticket') {
+      document.getElementById('detail-ticket-num').textContent = `${selectedSubject.title} • Вопрос №${item.number}`;
+      document.getElementById('detail-question-title').textContent = item.title;
+      document.getElementById('variant-tabs-bar').style.display = 'grid'; document.getElementById('toggle-learned-btn').style.display = 'block';
+      activeVariantTab = 'v1'; renderActiveVariant(); updateLearnedBtn();
+    } else if (type === 'code') {
+      document.getElementById('detail-ticket-num').textContent = `${selectedCode.title} • ${item.num}`;
+      document.getElementById('detail-question-title').textContent = item.title;
+      document.getElementById('variant-tabs-bar').style.display = 'none'; document.getElementById('toggle-learned-btn').style.display = 'none';
+      document.getElementById('answer-display-area').innerHTML = `<div class="answer-mode-label oral-label">${item.chapter || 'Нормативный текст'}</div>${item.text}`;
+    } else {
+      document.getElementById('detail-ticket-num').textContent = `${selectedSubject.title} • Тема ${topicNum}`;
+      document.getElementById('detail-question-title').textContent = item.title;
+      document.getElementById('variant-tabs-bar').style.display = 'none'; document.getElementById('toggle-learned-btn').style.display = 'none';
+      document.getElementById('answer-display-area').innerHTML = item.content;
+    }
+    updateDetailActionButtons(); updateSiblingButtons(); switchScreen('detail');
+  }
+  function getCurrentSiblingArray() {
+    if (!selectedItem) return [];
+    if (selectedItem.type === 'code' && selectedCode) { const all = selectedCode.articles || []; return selectedChapter ? all.filter(a => (a.chapter || 'Общие положения') === selectedChapter) : all; }
+    if (selectedSubject) return selectedItem.type === 'ticket' ? (selectedSubject.tickets || []) : (selectedSubject.courseTopics || []);
+    return [];
+  }
+  function updateSiblingButtons() { const arr = getCurrentSiblingArray(), idx = arr.indexOf(selectedItem.data); document.getElementById('btn-prev-item').disabled = idx <= 0; document.getElementById('btn-next-item').disabled = idx === -1 || idx >= arr.length - 1; }
+  function navigateSibling(step) { const arr = getCurrentSiblingArray(), idx = arr.indexOf(selectedItem.data), targetIdx = idx + step; if (targetIdx >= 0 && targetIdx < arr.length) openItemDetail(arr[targetIdx], selectedItem.type, targetIdx + 1); }
+  function selectVariantTab(tab) { triggerHaptic('light'); activeVariantTab = tab; renderActiveVariant(); }
+  function renderActiveVariant() {
+    document.querySelectorAll('.variant-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeVariantTab));
+    const area = document.getElementById('answer-display-area'), t = selectedItem.data;
+    area.innerHTML = (t.variants && t.variants[activeVariantTab]) ? t.variants[activeVariantTab] : `<div class="answer-mode-label">Заготовка</div><p style="color:var(--text-muted);">Ответ еще не добавлен.</p>`;
+  }
+  function updateLearnedBtn() {
+    if (!selectedItem || selectedItem.type !== 'ticket') return;
+    const btn = document.getElementById('toggle-learned-btn'), done = !!learnedTickets[selectedItem.data.id];
+    btn.textContent = done ? '✓ Вопрос выучен (нажмите, чтобы снять)' : 'Отметить как «Выучил»'; btn.classList.toggle('is-learned', done);
+  }
+  function toggleLearnedCurrentTicket() {
+    if (!selectedItem || selectedItem.type !== 'ticket') return;
+    const id = selectedItem.data.id;
+    if (learnedTickets[id]) { delete learnedTickets[id]; triggerHaptic('light'); } else { learnedTickets[id] = true; triggerHaptic('success'); }
+    localStorage.setItem(STORAGE_LEARNED, JSON.stringify(learnedTickets)); updateLearnedBtn(); updateGlobalDashboard();
+  }
+
+  /* ================= ПРОВЕРКА ДОСТУПА (ФЕМИДА) ================= */
+  let currentTgUserId = null;
+  let currentTgUsername = '';
+
+  function checkAppAccess() {
+    const cfg = window.NOMOS_ACCESS || { ALLOWED_USERS: [], ALLOW_LOCAL_PREVIEW: true };
+    const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (isLocal && cfg.ALLOW_LOCAL_PREVIEW) return true;
+
+    const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+    const overlay = document.getElementById('lock-overlay');
+
+    if (!tgUser) {
+      document.body.classList.add('app-locked');
+      overlay.classList.add('active');
+      return false;
+    }
+
+    currentTgUserId = tgUser.id;
+    currentTgUsername = (tgUser.username || '').trim();
+    const allowedNormalized = (cfg.ALLOWED_USERS || []).map(item => String(item).replace(/^@/, '').trim().toLowerCase());
+
+    if (allowedNormalized.includes(String(currentTgUserId)) || (currentTgUsername && allowedNormalized.includes(currentTgUsername.toLowerCase()))) {
+      return true;
+    }
+
+    document.body.classList.add('app-locked');
+    document.getElementById('lock-user-info').textContent = `Твой ID: ${currentTgUserId} (нажми, чтобы скопировать)`;
+    overlay.classList.add('active');
+    return false;
+  }
+
+  function copyUserAccessId() {
+    if (!currentTgUserId) return;
+    const text = currentTgUsername ? `${currentTgUserId} (@${currentTgUsername})` : String(currentTgUserId);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => { triggerHaptic('success'); showToast('📋 ID скопирован!'); }).catch(() => fallbackCopyText(text));
+    } else { fallbackCopyText(text); }
+  }
+
+  function contactAdminForAccess() {
+    triggerHaptic('medium');
+    const cfg = window.NOMOS_ACCESS || {};
+    const admin = (cfg.ADMIN_USERNAME || 'fel1x_yusupov').replace('@', '');
+    const idPart = currentTgUserId ? `\nМой ID: ${currentTgUserId}${currentTgUsername ? ` (@${currentTgUsername})` : ''}` : '';
+    const msg = `Привет! Хочу оформить подписку на НОМОС.${idPart}`;
+    const url = `https://t.me{admin}?text=${encodeURIComponent(msg)}`;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+    else window.open(url, '_blank');
+  }
+
+  if (checkAppAccess()) {
+    renderSubjects();
+  }
+</script>
+</body>
+</html>
