@@ -1309,7 +1309,7 @@
     const admin = (cfg.ADMIN_USERNAME || 'fel1x_yusupov').replace('@', '');
     const idPart = currentTgUserId ? `\nМой ID: ${currentTgUserId}${currentTgUsername ? ` (@${currentTgUsername})` : ''}` : '';
     const msg = `Привет! Хочу оформить подписку на НОМОС.${idPart}`;
-    const url = 'https://t.me' + admin + '?text=' + encodeURIComponent(msg);
+    const url = 'https://t.me' + '/' + admin + '?text=' + encodeURIComponent(msg);
     if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
     else window.open(url, '_blank');
   }
