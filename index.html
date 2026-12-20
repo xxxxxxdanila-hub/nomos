@@ -1249,16 +1249,30 @@
     localStorage.setItem(STORAGE_LEARNED, JSON.stringify(learnedTickets)); updateLearnedBtn(); updateGlobalDashboard();
   }
 
-  /* ================= ПРОВЕРКА ДОСТУПА (ФЕМИДА) ================= */
+   /* ================= ПРОВЕРКА ДОСТУПА (ФЕМИДА) ================= */
   let currentTgUserId = null;
   let currentTgUsername = '';
+
+  function extractTgUserFromInitData() {
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      return tg.initDataUnsafe.user;
+    }
+    try {
+      const rawInit = (tg && tg.initData) || new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData') || new URLSearchParams(window.location.search).get('tgWebAppData');
+      if (rawInit) {
+        const userStr = new URLSearchParams(rawInit).get('user');
+        if (userStr) return JSON.parse(userStr);
+      }
+    } catch (e) {}
+    return null;
+  }
 
   function checkAppAccess() {
     const cfg = window.NOMOS_ACCESS || { ALLOWED_USERS: [], ALLOW_LOCAL_PREVIEW: true };
     const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (isLocal && cfg.ALLOW_LOCAL_PREVIEW) return true;
 
-    const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+    const tgUser = extractTgUserFromInitData();
     const overlay = document.getElementById('lock-overlay');
 
     if (!tgUser) {
@@ -1295,7 +1309,7 @@
     const admin = (cfg.ADMIN_USERNAME || 'fel1x_yusupov').replace('@', '');
     const idPart = currentTgUserId ? `\nМой ID: ${currentTgUserId}${currentTgUsername ? ` (@${currentTgUsername})` : ''}` : '';
     const msg = `Привет! Хочу оформить подписку на НОМОС.${idPart}`;
-    const url = `https://t.me{admin}?text=${encodeURIComponent(msg)}`;
+    const url = 'https://t.me' + admin + '?text=' + encodeURIComponent(msg);
     if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
     else window.open(url, '_blank');
   }
