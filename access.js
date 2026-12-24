@@ -5,5 +5,6 @@ window.NOMOS_ACCESS = {
   ALLOWED_USERS: [
     5527096466, // <-- СЮДА ВСТАВЬ СВОИ ЦИФРЫ ИЗ @userinfobot
     "fel1x_yusupov", 
+    6871739470
   ]
 };
